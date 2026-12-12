@@ -351,6 +351,11 @@ final class VisitedCommands {
 			reply(problem);
 			return 0;
 		}
+		WebmapUpload.whenTokenWorks(Minecraft.getInstance(), () -> offerUpload(target, confirmed));
+		return 1;
+	}
+
+	private static void offerUpload(ExportTarget target, boolean confirmed) {
 		List<String> packs = ResourcePacks.playerPacks(Minecraft.getInstance());
 		String command = "/visited upload" + target.commandSuffix();
 		String what = target.description();
@@ -361,17 +366,18 @@ final class VisitedCommands {
 					.append(Chat.buttons(Chat.button("Turn packs off and upload", ChatFormatting.GREEN,
 							command + " without-packs", "Turns your resource packs off, exports " + what + ", turns them"
 									+ " back on, then uploads to " + WebmapUpload.HOST + " and marks it as uploaded"))));
-			return 0;
+			return;
 		}
 		if (!confirmed) {
 			reply(Chat.info("Export and upload " + what + " to " + WebmapUpload.HOST + "? It's marked as"
 					+ " uploaded once the webmap has processed it.")
 					.append(Chat.buttons(Chat.button("Confirm", ChatFormatting.GREEN, command + " confirm",
 							"Export and upload " + what))));
-			return 1;
+			return;
 		}
-		pending = new PendingExport(target, XaeroExport.Mode.UPLOAD);
-		return 1;
+		if (!exportRunning()) {
+			pending = new PendingExport(target, XaeroExport.Mode.UPLOAD);
+		}
 	}
 
 	/** {@code /visited upload <export>}: the [Upload] button on an export made this session. */
@@ -452,10 +458,21 @@ final class VisitedCommands {
 			return 0;
 		}
 		Minecraft client = Minecraft.getInstance();
-		XaeroExport.Mode mode = upload ? XaeroExport.Mode.UPLOAD : XaeroExport.Mode.EXPORT;
+		if (upload) {
+			WebmapUpload.whenTokenWorks(client, () -> startWithoutPacks(client, target, XaeroExport.Mode.UPLOAD));
+		} else {
+			startWithoutPacks(client, target, XaeroExport.Mode.EXPORT);
+		}
+		return 1;
+	}
+
+	private static void startWithoutPacks(Minecraft client, ExportTarget target, XaeroExport.Mode mode) {
+		if (exportRunning()) {
+			return;
+		}
 		if (ResourcePacks.playerPacks(client).isEmpty()) {
 			pending = new PendingExport(target, mode);
-			return 1;
+			return;
 		}
 		reply(Chat.info("Turning your resource packs off for the export. They'll come back on"
 				+ " afterwards, in the same order.")
@@ -468,10 +485,18 @@ final class VisitedCommands {
 				restore.run();
 			}
 		});
-		return 1;
 	}
 
-	private static void refreshOverlay() {
+	/** The token check runs in the background, so a second click can arrive before the first export starts. */
+	private static boolean exportRunning() {
+		if (pending == null && !XaeroExport.active()) {
+			return false;
+		}
+		reply(Chat.error("An export is already running."));
+		return true;
+	}
+
+		private static void refreshOverlay() {
 		if (xaeroInstalled()) {
 			VisitedHighlighter.refreshAll();
 		}

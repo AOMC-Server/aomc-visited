@@ -280,19 +280,14 @@ final class WebmapUpload {
 		Thread.ofVirtual().name("AOMC Webmapper token check").start(() -> {
 			Component message;
 			try {
-				HttpResponse<String> response = HTTP.send(api("api/me", token).timeout(Duration.ofSeconds(30))
-						.GET().build(), HttpResponse.BodyHandlers.ofString());
-				JsonObject me = response.statusCode() == 200 ? JsonParser.parseString(response.body()).getAsJsonObject() : null;
-				JsonElement user = me == null ? null : me.get("user");
-				JsonElement scopes = me == null ? null : me.get("scopes");
-				if (user == null || !user.isJsonObject()) {
+				Me me = fetchMe(token);
+				if (me.username() == null) {
 					message = Chat.error("Token saved, but " + HOST + " didn't accept it. Check you copied all of it.");
-				} else if (scopes != null && scopes.isJsonArray() && !scopes.getAsJsonArray().contains(new JsonPrimitive("upload"))) {
+				} else if (!me.canUpload()) {
 					message = Chat.error("Token saved, but it isn't allowed to upload. Please check your token's"
 							+ " configuration on " + TOKEN_PAGE + ".");
 				} else {
-					message = Chat.success("Token saved. Uploads to " + HOST + " go in as "
-							+ user.getAsJsonObject().get("username").getAsString() + ".");
+					message = Chat.success("Token saved. Uploads to " + HOST + " go in as " + me.username() + ".");
 				}
 			} catch (IOException | RuntimeException e) {
 				AomcVisitedClient.LOGGER.error("Could not check the webmap token", e);
@@ -304,6 +299,58 @@ final class WebmapUpload {
 			Component report = message;
 			client.execute(() -> Chat.send(client, report));
 		});
+	}
+
+	static void whenTokenWorks(Minecraft client, Runnable start) {
+		String token = AomcVisitedClient.SETTINGS.webmapToken();
+		Thread.ofVirtual().name("AOMC Webmapper token check").start(() -> {
+			Component problem;
+			try {
+				Me me = fetchMe(token);
+				if (me.username() == null) {
+					problem = Chat.error("Your token for " + HOST + " doesn't work any more, so nothing was exported."
+							+ " Make a new one under Settings, then type /visited token <token>.")
+							.append(Chat.buttons(Chat.linkButton("Open " + HOST + " settings", TOKEN_PAGE)));
+				} else if (!me.canUpload()) {
+					problem = Chat.error("Your token isn't allowed to upload, so nothing was exported. Please check"
+							+ " its configuration on " + TOKEN_PAGE + ".");
+				} else {
+					problem = null;
+				}
+			} catch (IOException | RuntimeException e) {
+				AomcVisitedClient.LOGGER.error("Could not check the webmap token", e);
+				problem = Chat.error(HOST + " can't be reached right now, so nothing was exported. Try again later,"
+						+ " or use /visited export to export without uploading.");
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+			Component report = problem;
+			client.execute(() -> {
+				if (report == null) {
+					start.run();
+				} else {
+					Chat.send(client, report);
+				}
+			});
+		});
+	}
+
+	private record Me(String username, boolean canUpload) {
+	}
+
+	private static Me fetchMe(String token) throws IOException, InterruptedException {
+		HttpResponse<String> response = HTTP.send(api("api/me", token).timeout(Duration.ofSeconds(30))
+				.GET().build(), HttpResponse.BodyHandlers.ofString());
+		JsonObject me = response.statusCode() == 200 ? JsonParser.parseString(response.body()).getAsJsonObject() : null;
+		JsonElement user = me == null ? null : me.get("user");
+		if (user == null || !user.isJsonObject()) {
+			return new Me(null, false);
+		}
+		JsonElement scopes = me.get("scopes");
+		boolean canUpload = scopes == null || !scopes.isJsonArray()
+				|| scopes.getAsJsonArray().contains(new JsonPrimitive("upload"));
+		return new Me(user.getAsJsonObject().get("username").getAsString(), canUpload);
 	}
 
 	static MutableComponent needsToken() {
