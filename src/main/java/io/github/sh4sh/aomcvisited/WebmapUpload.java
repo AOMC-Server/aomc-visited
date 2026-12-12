@@ -36,6 +36,7 @@ final class WebmapUpload {
 	/** Xaero's export timestamp, which the webmap dates an upload by. */
 	private static final Pattern EXPORT_TIME = Pattern.compile("\\d{4}-\\d{2}-\\d{2}_\\d{2}\\.\\d{2}\\.\\d{2}");
 	static final URI ISSUES = URI.create("https://github.com/AOMC-Server/aomc-visited/issues");
+	static final URI README = URI.create("https://github.com/AOMC-Server/aomc-visited#readme");
 	private static final Set<String> KNOWN_SERVERS = Set.of("server/mc.aboutoliver.com", "server/mc.diorite.xyz",
 			"server/161.129.180.145_25565", "server/161.129.180.145", "server/create.diorite.xyz",
 			"server/gw.algot.net_25037", "server/gw.algot.net_25030");
@@ -261,7 +262,7 @@ final class WebmapUpload {
 	private static String refused(HttpResponse<String> response) {
 		if (response.statusCode() == 401) {
 			return "the webmap didn't accept your token. Make a new one on " + TOKEN_PAGE
-					+ " and set it with /visited token <token>";
+					+ " and set it with /webmapper token <token>";
 		}
 		String error = null;
 		try {
@@ -309,7 +310,7 @@ final class WebmapUpload {
 				Me me = fetchMe(token);
 				if (me.username() == null) {
 					problem = Chat.error("Your token for " + HOST + " doesn't work any more, so nothing was exported."
-							+ " Make a new one under Settings, then type /visited token <token>.")
+							+ " Make a new one under Settings, then type /webmapper token <token>.")
 							.append(Chat.buttons(Chat.linkButton("Open " + HOST + " settings", TOKEN_PAGE)));
 				} else if (!me.canUpload()) {
 					problem = Chat.error("Your token isn't allowed to upload, so nothing was exported. Please check"
@@ -320,7 +321,7 @@ final class WebmapUpload {
 			} catch (IOException | RuntimeException e) {
 				AomcVisitedClient.LOGGER.error("Could not check the webmap token", e);
 				problem = Chat.error(HOST + " can't be reached right now, so nothing was exported. Try again later,"
-						+ " or use /visited export to export without uploading.");
+						+ " or use /webmapper export to export without uploading.");
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				return;
@@ -355,7 +356,7 @@ final class WebmapUpload {
 
 	static MutableComponent needsToken() {
 		return Chat.error("Uploading needs an API token from " + HOST + ". Log in there, make one under Settings,"
-				+ " then type /visited token <token>.")
+				+ " then type /webmapper token <token>.")
 				.append(Chat.buttons(Chat.linkButton("Open " + HOST + " settings", TOKEN_PAGE)));
 	}
 
