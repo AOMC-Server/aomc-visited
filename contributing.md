@@ -52,6 +52,9 @@ changed files to the other unchanged.
 - `./gradlew build` makes `build/libs/aomc-webmapper-<version>.jar`; versions end in `+fabric-26.3`. Gradle fetches
   Xaero's World Map from Modrinth's Maven repository (`xaero_worldmap_version` in `gradle.properties`) and
   compiles against it.
+- `xaero_worldmap_min_version` is the oldest Xaero the mod accepts (`fabric.mod.json`). Keep it at the oldest
+  version known to work and raise it only when a Xaero release breaks the mod; building against a newer Xaero
+  doesn't move it.
 - **Bump `version` in `gradle.properties` for every build handed out for testing**, so the jar name and
   Fabric's mod list show which build is installed.
 

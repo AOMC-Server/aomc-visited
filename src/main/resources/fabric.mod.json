@@ -27,6 +27,6 @@
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-api": "*",
-		"xaeroworldmap": ">=${xaero_worldmap_version}"
+		"xaeroworldmap": ">=${xaero_worldmap_min_version}"
 	}
 }
