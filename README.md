@@ -5,7 +5,7 @@ automatically prepares Xaero exports that you can upload to the community webmap
 
 It only works on the AOMC Vanilla server; anywhere else it stays off.
 
-Requires Xaero World Map. Built and tested on Xaero World Map v1.47.2, but it may work on other versions!
+Requires Xaero World Map. Built and tested on Xaero World Map v1.47.3, but it may work on other versions!
 
 ## How to use
 

@@ -38,7 +38,7 @@ dependencies {
 }
 
 processResources {
-	def props = [version: project.version, xaero_worldmap_version: project.xaero_worldmap_version]
+	def props = [version: project.version, xaero_worldmap_min_version: project.xaero_worldmap_min_version]
 	inputs.properties props
 
 	filesMatching("fabric.mod.json") {
