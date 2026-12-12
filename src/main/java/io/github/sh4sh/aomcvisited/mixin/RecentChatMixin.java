@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** addRecentChat also feeds command_history.txt and chat log mods like Chat Patches, so returning at HEAD covers all three. */
 @Mixin(ChatComponent.class)
 public class RecentChatMixin {
 	// Any second word starting with "t" counts, so typos like "tokn" are kept out too; token is the only

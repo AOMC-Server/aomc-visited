@@ -487,7 +487,6 @@ final class VisitedCommands {
 		});
 	}
 
-	/** The token check runs in the background, so a second click can arrive before the first export starts. */
 	private static boolean exportRunning() {
 		if (pending == null && !XaeroExport.active()) {
 			return false;
