@@ -50,6 +50,7 @@ final class VisitedCommands {
 				.then(literal("on").executes(context -> setEnabled(true)))
 				.then(literal("off").executes(context -> setEnabled(false)))
 				.then(overlayCommand())
+				.then(tokenCommand())
 				.then(literal("help").executes(context -> showHelp()));
 	}
 
@@ -89,6 +90,14 @@ final class VisitedCommands {
 				.executes(context -> setShow(!SETTINGS.showOnMap()))
 				.then(literal("on").executes(context -> setShow(true)))
 				.then(literal("off").executes(context -> setShow(false)));
+	}
+
+	private static LiteralArgumentBuilder<Object> tokenCommand() {
+		return literal("token")
+				.executes(context -> showToken())
+				.then(literal("forget").executes(context -> setToken(null)))
+				.then(argument("token", StringArgumentType.word())
+						.executes(context -> setToken(StringArgumentType.getString(context, "token"))));
 	}
 
 	private static boolean unavailable() {
@@ -158,6 +167,8 @@ final class VisitedCommands {
 					"/webmapper upload "),
 			new HelpLine("/webmapper export [dimension]", "export only, to check the images before uploading",
 					"/webmapper export "),
+			new HelpLine("/webmapper token <token>", "save your webmap API token, or remove it with forget",
+					"/webmapper token "),
 			new HelpLine("/webmapper mark-uploaded", "mark the latest export as uploaded, after uploading it by hand",
 					"/webmapper mark-uploaded"),
 			new HelpLine("/webmapper overlay on|off", "show or hide the green overlay on Xaero's map", "/webmapper overlay "),
@@ -273,6 +284,28 @@ final class VisitedCommands {
 		return 1;
 	}
 
+	/** {@code /webmapper token}: whether a token is set, and where to get one. */
+	private static int showToken() {
+		if (SETTINGS.webmapToken() == null) {
+			reply(WebmapUpload.needsToken());
+		} else {
+			reply(Chat.info("A token for " + WebmapUpload.HOST + " is set. Replace it with /webmapper token <token>,"
+					+ " or remove it with /webmapper token forget."));
+		}
+		return 1;
+	}
+
+	/** {@code /webmapper token <token>|forget}. Client commands stay on this computer: the server never sees it. */
+	private static int setToken(String token) {
+		SETTINGS.setWebmapToken(token);
+		if (token == null) {
+			reply(Chat.info("Token removed. Uploads are off until you set a new one."));
+		} else {
+			WebmapUpload.checkToken(Minecraft.getInstance(), token);
+		}
+		return 1;
+	}
+
 	private static int setShow(boolean show) {
 		SETTINGS.setShowOnMap(show);
 		refreshOverlay();
@@ -347,10 +380,16 @@ final class VisitedCommands {
 			reply(Chat.error("Uploading needs Xaero's World Map."));
 			return 0;
 		}
-		if (WebmapUpload.running()) {
-			reply(Chat.error("An upload is already running."));
+		Component problem = WebmapUpload.cannotStart();
+		if (problem != null) {
+			reply(problem);
 			return 0;
 		}
+		WebmapUpload.whenTokenWorks(Minecraft.getInstance(), () -> offerUpload(target, confirmed));
+		return 1;
+	}
+
+	private static void offerUpload(ExportTarget target, boolean confirmed) {
 		List<String> packs = ResourcePacks.playerPacks(Minecraft.getInstance());
 		String command = "/webmapper upload" + target.commandSuffix();
 		String what = target.description();
@@ -361,17 +400,18 @@ final class VisitedCommands {
 					.append(Chat.buttons(Chat.button("Turn packs off and upload", ChatFormatting.GREEN,
 							command + " without-packs", "Turns your resource packs off, exports " + what + ", turns them"
 									+ " back on, then uploads to " + WebmapUpload.HOST + " and marks it as uploaded"))));
-			return 0;
+			return;
 		}
 		if (!confirmed) {
 			reply(Chat.info("Export and upload " + what + " to " + WebmapUpload.HOST + "? It's marked as"
 					+ " uploaded once the webmap has processed it.")
 					.append(Chat.buttons(Chat.button("Confirm", ChatFormatting.GREEN, command + " confirm",
 							"Export and upload " + what))));
-			return 1;
+			return;
 		}
-		pending = new PendingExport(target, XaeroExport.Mode.UPLOAD);
-		return 1;
+		if (!exportRunning()) {
+			pending = new PendingExport(target, XaeroExport.Mode.UPLOAD);
+		}
 	}
 
 	/** {@code /visited upload <export>}: the [Upload] button on an export made this session. */
@@ -385,8 +425,9 @@ final class VisitedCommands {
 					+ " or a newer export replaced it. Use /webmapper upload to export and upload again."));
 			return 0;
 		}
-		if (WebmapUpload.running()) {
-			reply(Chat.error("An upload is already running."));
+		Component problem = WebmapUpload.cannotStart();
+		if (problem != null) {
+			reply(problem);
 			return 0;
 		}
 		String what = export.images().size() + " images to the " + export.map() + " map";
@@ -445,15 +486,27 @@ final class VisitedCommands {
 			reply(Chat.error("An export is already running."));
 			return 0;
 		}
-		if (upload && WebmapUpload.running()) {
-			reply(Chat.error("An upload is already running."));
+		Component problem = upload ? WebmapUpload.cannotStart() : null;
+		if (problem != null) {
+			reply(problem);
 			return 0;
 		}
 		Minecraft client = Minecraft.getInstance();
-		XaeroExport.Mode mode = upload ? XaeroExport.Mode.UPLOAD : XaeroExport.Mode.EXPORT;
+		if (upload) {
+			WebmapUpload.whenTokenWorks(client, () -> startWithoutPacks(client, target, XaeroExport.Mode.UPLOAD));
+		} else {
+			startWithoutPacks(client, target, XaeroExport.Mode.EXPORT);
+		}
+		return 1;
+	}
+
+	private static void startWithoutPacks(Minecraft client, ExportTarget target, XaeroExport.Mode mode) {
+		if (exportRunning()) {
+			return;
+		}
 		if (ResourcePacks.playerPacks(client).isEmpty()) {
 			pending = new PendingExport(target, mode);
-			return 1;
+			return;
 		}
 		reply(Chat.info("Turning your resource packs off for the export. They'll come back on"
 				+ " afterwards, in the same order.")
@@ -466,10 +519,17 @@ final class VisitedCommands {
 				restore.run();
 			}
 		});
-		return 1;
 	}
 
-	private static void refreshOverlay() {
+	private static boolean exportRunning() {
+		if (pending == null && !XaeroExport.active()) {
+			return false;
+		}
+		reply(Chat.error("An export is already running."));
+		return true;
+	}
+
+		private static void refreshOverlay() {
 		if (xaeroInstalled()) {
 			VisitedHighlighter.refreshAll();
 		}

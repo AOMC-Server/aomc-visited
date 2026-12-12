@@ -9,9 +9,11 @@ Requires Xaero World Map. Built and tested on Xaero World Map v1.47.3, but it ma
 
 ## How to use
 
-1. Open the world map to see areas the mod has recorded: green outline around areas the export will include,
+1. Once, before your first upload: log in to https://map.diorite.xyz, make an API token under Settings, and type
+   **`/webmapper token <token>`**.
+2. Open the world map to see areas the mod has recorded: green outline around areas the export will include,
    green fill on areas that are new or changed.
-2. When you're done, type **`/webmapper upload`**. It exports every dimension you've been in (the game may
+3. When you're done, type **`/webmapper upload`**. It exports every dimension you've been in (the game may
    freeze for a few seconds), uploads the images to the webmap, and **marks them as uploaded** once the
    webmap has processed them, so your next upload only contains new areas.
 
@@ -33,6 +35,7 @@ can choose to continue with the last session or clear the data to start a new se
 | `/webmapper` | How many chunks are recorded in each dimension |
 | `/webmapper upload [overworld\|the_nether\|the_end]` | Export, upload to the webmap, and mark as uploaded (asks to confirm) |
 | `/webmapper export [overworld\|the_nether\|the_end]` | Export what you've mapped, cleaned and ready to upload |
+| `/webmapper token <token>` | Save your webmap API token (`/webmapper token forget` removes it) |
 | `/webmapper mark-uploaded` | Mark the latest export as uploaded (same as the button) |
 | `/webmapper on\|off` | Turn the mod on or off: when off, nothing is recorded or shown |
 | `/webmapper overlay on\|off` | Show or hide the green overlay on Xaero's map |
